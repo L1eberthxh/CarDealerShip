@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Support\Facades\DB;
+use App\Models\Car;
+use App\Models\Customer;
+use App\Models\Order;
 
 class CarController extends Controller
 {
-    // Главная страница
     public function index()
     {
         return view('analytics');
@@ -15,21 +16,7 @@ class CarController extends Controller
     // 1. Покупатели и количество заказов
     public function customers()
     {
-        $rows = DB::select("
-            SELECT
-                customers.id,
-                customers.name,
-                customers.email,
-                COUNT(orders.id) AS orders_count
-            FROM customers
-            LEFT JOIN orders
-                ON customers.id = orders.customer_id
-            GROUP BY
-                customers.id,
-                customers.name,
-                customers.email
-            ORDER BY orders_count DESC
-        ");
+        $rows = Customer::getWithOrderCounts();
 
         $title = 'Покупатели';
         $description = 'Количество заказов каждого покупателя';
@@ -49,16 +36,7 @@ class CarController extends Controller
     // 2. Сумма каждого заказа
     public function orders()
     {
-        $rows = DB::select("
-            SELECT
-                orders.id,
-                customers.name AS customer_name,
-                orders.total_amount
-            FROM orders
-            INNER JOIN customers
-                ON orders.customer_id = customers.id
-            ORDER BY orders.id DESC
-        ");
+        $rows = Order::getWithCustomers();
 
         $title = 'Заказы';
         $description = 'Сумма каждой покупки в автосалоне';
@@ -77,23 +55,7 @@ class CarController extends Controller
     // 3. Три клиента, потративших больше всех
     public function topCustomers()
     {
-        $rows = DB::select("
-            SELECT
-                customers.id,
-                customers.name,
-                customers.email,
-                COUNT(orders.id) AS orders_count,
-                SUM(orders.total_amount) AS total_spent
-            FROM customers
-            INNER JOIN orders
-                ON customers.id = orders.customer_id
-            GROUP BY
-                customers.id,
-                customers.name,
-                customers.email
-            ORDER BY total_spent DESC
-            LIMIT 3
-        ");
+        $rows = Customer::getTopCustomers();
 
         $title = 'Топ-3 клиента';
         $description = 'Покупатели, потратившие больше всего денег';
@@ -114,11 +76,11 @@ class CarController extends Controller
     // 4. Средний чек
     public function averageCheck()
     {
-        $rows = DB::select("
-            SELECT
-                AVG(total_amount) AS average_check
-            FROM orders
-        ");
+        $rows = collect([
+            (object) [
+                'average_check' => Order::getAverageCheck()
+            ]
+        ]);
 
         $title = 'Средний чек';
         $description = 'Средняя сумма одного заказа';
@@ -135,15 +97,9 @@ class CarController extends Controller
     // 5. Самый дорогой автомобиль
     public function mostExpensiveCar()
     {
-        $rows = DB::select("
-            SELECT
-                id,
-                name,
-                price
-            FROM cars
-            ORDER BY price DESC
-            LIMIT 1
-        ");
+        $car = Car::getMostExpensive();
+
+        $rows = $car ? collect([$car]) : collect();
 
         $title = 'Самый дорогой автомобиль';
         $description = 'Автомобиль с максимальной стоимостью';
